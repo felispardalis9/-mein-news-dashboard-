@@ -1,0 +1,183 @@
+Das Problem hierbei ist ein technisches Kernproblem des Webs: **CORS (Cross-Origin Resource Sharing)**. Browser blockieren direkte RSS-Fetch-Anfragen von einer lokalen HTML-Datei zu externen Servern aus Sicherheitsgründen. Es gibt jedoch einen eleganten Workaround über **kostenlose, öffentliche RSS-Proxy-Dienste**.
+
+Hier ist der vollständige, funktionierende Code:
+
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NewsDesk" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <title>NewsDesk – Live News</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-base:       #0a0a0f;
+      --bg-sidebar:    #0f0f17;
+      --bg-card:       #14141f;
+      --bg-card-hover: #1a1a2a;
+      --bg-input:      #1c1c2e;
+      --border:        #2a2a3e;
+      --accent-blue:   #4f8ef7;
+      --accent-green:  #34d399;
+      --accent-amber:  #fbbf24;
+      --accent-red:    #f87171;
+      --accent-purple: #a78bfa;
+      --accent-teal:   #2dd4bf;
+      --text-primary:  #e8e8f0;
+      --text-secondary:#9090b0;
+      --text-muted:    #5a5a7a;
+      --sidebar-w:     240px;
+      --radius-md:     12px;
+      --radius-lg:     18px;
+      --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    }
+
+    html, body {
+      height: 100%; overflow: hidden;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #app {
+      display: flex;
+      width: 100vw; height: 100vh; height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      padding-left: env(safe-area-inset-left, 0);
+      padding-top: env(safe-area-inset-top, 0);
+    }
+
+    .sidebar-logo {
+      padding: 22px 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h1 {
+      font-size: 20px; font-weight: 700; letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #4f8ef7, #a78bfa);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .sidebar-logo .tagline {
+      font-size: 10px; color: var(--text-muted);
+      letter-spacing: 0.5px; margin-top: 3px;
+    }
+
+    .sidebar-datetime {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-datetime .dt-date { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+    .sidebar-datetime .dt-time { font-size: 20px; font-weight: 700; color: var(--text-primary); margin-top: 1px; }
+
+    nav { flex: 1; padding: 10px 0; overflow-y: auto; }
+
+    .nav-label {
+      font-size: 10px; font-weight: 700; letter-spacing: 1.2px;
+      color: var(--text-muted); text-transform: uppercase;
+      padding: 10px 20px 4px;
+    }
+
+    .nav-btn {
+      display: flex; align-items: center; gap: 11px;
+      width: 100%; padding: 11px 20px;
+      background: none; border: none; border-left: 3px solid transparent;
+      cursor: pointer; color: var(--text-secondary);
+      font-size: 14px; font-weight: 500; font-family: var(--font);
+      transition: all 0.18s; text-align: left;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.04); color: var(--text-primary); }
+    .nav-btn.active { color: var(--text-primary); background: rgba(79,142,247,0.07); }
+    .nav-btn.active.t-overview   { border-left-color: var(--accent-blue); }
+    .nav-btn.active.t-wirtschaft { border-left-color: var(--accent-green); }
+    .nav-btn.active.t-politik    { border-left-color: var(--accent-red); }
+    .nav-btn.active.t-tech       { border-left-color: var(--accent-purple); }
+    .nav-btn.active.t-krypto     { border-left-color: var(--accent-amber); }
+
+    .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+    .nav-badge {
+      margin-left: auto;
+      background: rgba(79,142,247,0.2); color: var(--accent-blue);
+      font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 999px;
+    }
+    .nav-badge.loading-badge { background: rgba(251,191,36,0.15); color: var(--accent-amber); }
+    .nav-badge.error-badge   { background: rgba(248,113,113,0.15); color: var(--accent-red); }
+
+    .sidebar-refresh {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+    }
+    .btn-refresh {
+      width: 100%; padding: 9px;
+      background: rgba(79,142,247,0.1);
+      border: 1px solid rgba(79,142,247,0.25);
+      border-radius: var(--radius-md);
+      color: var(--accent-blue);
+      font-size: 12px; font-weight: 600; font-family: var(--font);
+      cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+    }
+    .btn-refresh:hover { background: rgba(79,142,247,0.18); }
+    .btn-refresh.spinning .refresh-icon { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .last-updated {
+      font-size: 10px; color: var(--text-muted);
+      text-align: center; margin-top: 8px;
+    }
+
+    /* ── MAIN ── */
+    #main {
+      flex: 1; display: flex; flex-direction: column; overflow: hidden;
+      padding-right: env(safe-area-inset-right, 0);
+      padding-top: env(safe-area-inset-top, 0);
+    }
+
+    #top-header {
+      height: 60px; min-height: 60px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 28px; gap: 14px;
+      background: var(--bg-base);
+    }
+    .header-accent-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent-blue);
+      box-shadow: 0 0 8px var(--accent-blue);
+      flex-shrink: 0;
+    }
+    .header-accent-dot.green  { background: var(--accent-green);  box-shadow: 0 0 8px var(--accent-green); }
+    .header-accent-dot.red    { background: var(--accent-red);    box-shadow: 0 0 8px var(--accent-red); }
+    .header-accent-dot.purple { background: var(--accent-purple); box-shadow: 0 0 8px var(--accent-purple); }
+    .header-accent-dot.amber  { background: var(--accent-amber);  box-shadow: 0 0 8px var(--accent-amber); }
+
+    #page-title { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+    #page-subtitle { font-size: 11px; color: var(--text-muted); }
+
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .status-pill {
+      font-size: 11px; font-weight: 600;
+      padding: 4px 11px; border-radius: 999px;
+      border: 1px solid;
+    }
+    .status-pill.live    { background: rgba(52,211,153,0.1); color: var(--accent-green); border-color: rgba(52,211,153,0.25); }
+    .status-pill.loading { background: rgba(251,191,36,0.1);  color: var(--accent-amber);  border-color: rgba(251
